@@ -49,6 +49,8 @@ Matched to the reference site the owner chose (zara.com/in/en/man-new-in-l711.ht
 - Categories are exactly: Shirts, Pants, T-Shirts, Shorts
 
 ## Design previews
+Decision (owner): the current landing page (home page hero and shop) stays as it is. Directions A to G on the canvas are references only; do not rebuild the home page unless the owner asks.
+
 Landing page directions, font options and logo ideas live on the Claude design canvas (https://claude.ai/artifact/DC1PMfwuaoMUe1HFM1w4RD). Show new designs there first and change the code only after the owner picks one.
 
 ## Data notes
@@ -77,3 +79,7 @@ Source: https://github.com/travisvaleri/fontpool (an MCP server plus SKILL.md; s
 - Contact page reads `NEXT_PUBLIC_SUPPORT_EMAIL` and `NEXT_PUBLIC_SUPPORT_PHONE` from `frontend/.env.local`; the About, Returns and Privacy texts are drafts the owner must review
 - Password reset needs `http://localhost:3000/reset` (and the live site address + `/reset`) in Supabase, Authentication, URL Configuration, Redirect URLs
 - If the shop shows "fetch failed", the Supabase project may be paused: open the Supabase dashboard and restore it
+
+## Running the site
+- The owner may run the site in production mode (`npm run build` then `npm start`, backend `dist/main`). Production does not pick up code changes: after any change, rebuild both (`npm run build` in `backend` and `frontend`) and restart both, otherwise the owner will not see the change
+- Email works with a Gmail app password in `backend/.env` (`SMTP_PASS`). Never repeat that value in chat or in files outside `.env`
