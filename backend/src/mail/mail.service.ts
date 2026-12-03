@@ -39,7 +39,6 @@ export class MailService {
     this.adminEmails = (config.get<string>('ADMIN_EMAIL') || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
-  /** Never throws – a mail failure must not break an order. */
   private async send(to: string | string[], subject: string, html: string) {
     try {
       if (!this.transporter) {
@@ -64,7 +63,6 @@ export class MailService {
       <tr><td colspan="2"><b>Total (Cash on Delivery)</b></td><td align="right"><b>₹${Number(order.total).toFixed(2)}</b></td></tr></table>`;
   }
 
-  /** To the shop owner when a customer places an order. */
   async notifyAdminNewOrder(order: any) {
     if (!this.adminEmails.length) return;
     await this.send(
@@ -78,7 +76,6 @@ export class MailService {
     );
   }
 
-  /** Order confirmation to the customer. */
   async sendOrderConfirmation(order: any) {
     await this.send(
       order.customer_email,
@@ -90,7 +87,6 @@ export class MailService {
     );
   }
 
-  /** To the customer whenever the admin changes the status. */
   async sendStatusUpdate(order: any) {
     const label = STATUS_LABEL[order.status] || order.status;
     await this.send(
