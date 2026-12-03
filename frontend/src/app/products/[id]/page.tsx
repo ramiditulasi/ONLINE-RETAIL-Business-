@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { api } from '@/lib/api';
+import { cachedProduct, fetchProduct } from '@/lib/shopCache';
+import { thumb } from '@/lib/img';
 import Price from '@/components/Price';
 import { Product, salePrice } from '@/lib/types';
 import { useCart } from '@/context/CartContext';
@@ -14,14 +15,14 @@ export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { add } = useCart();
-  const [p, setP] = useState<Product | null>(null);
+  const [p, setP] = useState<Product | null>(cachedProduct(id));
   const [err, setErr] = useState('');
   const [img, setImg] = useState(0);
   const [variantId, setVariantId] = useState('');
   const [added, setAdded] = useState(false);
   const [needSize, setNeedSize] = useState(false);
 
-  useEffect(() => { api<Product>(`/products/${id}`).then(setP).catch((e) => setErr(e.message)); }, [id]);
+  useEffect(() => { fetchProduct(id).then(setP).catch((e) => { if (!cachedProduct(id)) setErr(e.message); }); }, [id]);
 
   if (err) return <div className="alert err">We could not load this product. Please try again.</div>;
   if (!p) return <div className="skel" aria-busy="true" style={{ maxWidth: 480 }} />;
@@ -45,7 +46,7 @@ export default function ProductPage() {
         {gallery.length > 1 && (
           <div className="thumbgrid">
             {gallery.map((u, i) => (
-              <button key={u} aria-label={`Photo ${i + 1} of ${gallery.length}`} aria-pressed={i === img} className={i === img ? 'sel' : ''} onClick={() => setImg(i)}><img src={u} alt="" /></button>
+              <button key={u} aria-label={`Photo ${i + 1} of ${gallery.length}`} aria-pressed={i === img} className={i === img ? 'sel' : ''} onClick={() => setImg(i)}><img src={thumb(u, 160)} alt="" loading="lazy" decoding="async" /></button>
             ))}
           </div>
         )}

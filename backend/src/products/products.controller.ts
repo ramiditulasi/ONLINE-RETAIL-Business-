@@ -70,10 +70,10 @@ export class ProductsController {
     return this.products.removeImage(id, dto.url);
   }
 
-  /** Soft delete (hides from store, keeps order history intact). */
+  /** Permanently deletes the product. Past orders keep their own copy of name, size, price and photo. */
   @Delete('admin/products/:id')
   @UseGuards(AuthGuard) @Roles('admin')
-  archive(@Param('id', ParseUUIDPipe) id: string) {
-    return this.products.update(id, { is_active: false });
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.products.remove(id);
   }
 }

@@ -2,23 +2,26 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api } from '@/lib/api';
+import { cachedList, fetchList, shopUi } from '@/lib/shopCache';
 import { useAuth } from '@/context/AuthContext';
+import { thumb } from '@/lib/img';
 import Price from '@/components/Price';
 import { Product, salePrice } from '@/lib/types';
 
 export default function Home() {
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [products, setProducts] = useState<Product[] | null>(cachedList());
   const [err, setErr] = useState('');
-  const [cat, setCat] = useState('All');
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState('new');
+  const [cat, setCat] = useState(shopUi.cat);
+  const [q, setQ] = useState(shopUi.q);
+  const [sort, setSort] = useState(shopUi.sort);
+  useEffect(() => { shopUi.cat = cat; shopUi.q = q; shopUi.sort = sort; }, [cat, q, sort]);
   const { me } = useAuth();
   const router = useRouter();
   useEffect(() => { if (me?.role === 'admin') router.replace('/admin/orders'); }, [me, router]);
 
   const cats = ['All', 'Shirts', 'Pants', 'T-Shirts', 'Shorts'];
-  const load = () => { setErr(''); setProducts(null); api<Product[]>('/products').then(setProducts).catch(() => setErr('We could not load the shop. Please try again.')); };
+  // With a saved list the page shows at once and refreshes quietly; the empty state is only for the first visit.
+  const load = () => { setErr(''); fetchList().then(setProducts).catch(() => { if (!cachedList()) setErr('We could not load the shop. Please try again.'); }); };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const term = q.trim().toLowerCase();
   const shown = (products || [])
@@ -62,12 +65,12 @@ export default function Home() {
       {!products && !err && <div className="grid" aria-busy="true">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skel" />)}</div>}
       {products && shown.length === 0 && <p className="muted">{term || cat !== 'All' ? 'No products match. Try another search or category.' : 'No products yet — check back soon.'}</p>}
       <div className="grid">
-        {shown.map((p) => {
+        {shown.map((p, idx) => {
           const stock = p.variants.reduce((n, v) => n + v.stock, 0);
           return (
-            <Link key={p.id} href={`/products/${p.id}`} className="card pcard">
+            <Link key={p.id} href={`/products/${p.id}`} className="card pcard" prefetch={false}>
               <div className="media">
-                {p.images[0] ? <img className="pimg" src={p.images[0]} alt="" /> : <div className="pimg" />}
+                {p.images[0] ? <img className="pimg" src={thumb(p.images[0], 520)} alt="" loading={idx < 4 ? 'eager' : 'lazy'} decoding="async" /> : <div className="pimg" />}
               </div>
               <div className="pad">
                 <div className="name">{p.name}</div>

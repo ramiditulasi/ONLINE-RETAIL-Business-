@@ -74,6 +74,15 @@ export class ProductsService {
     return this.get(id, true);
   }
 
+  // Sizes are deleted with the product; order_items.variant_id becomes null, so order history is untouched.
+  // Photos stay in storage because past orders still show them.
+  async remove(id: string) {
+    await this.get(id, true);
+    const { error } = await this.sb.client.from('products').delete().eq('id', id);
+    if (error) throw new BadRequestException(error.message);
+    return { deleted: true };
+  }
+
   async removeImage(id: string, url: string) {
     const product = await this.get(id, true);
     const marker = `/${BUCKET}/`;

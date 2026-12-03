@@ -141,7 +141,6 @@ table.t th { background: var(--card); font-weight: 500; text-transform: uppercas
 /* Footer */
 .foot { margin-top: 40px; background: #000; color: #d6d6d6; padding: 32px 0; font-size: .95rem; }
 .foot .container { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.foot b { color: #fff; letter-spacing: .1em; }
 .footlinks { display: flex; gap: 20px; flex-wrap: wrap; }
 .footlinks a { display: inline-flex; align-items: center; min-height: 44px; }
 .footlinks a:hover { text-decoration: underline; }
@@ -168,6 +167,15 @@ table.t th { background: var(--card); font-weight: 500; text-transform: uppercas
 .admin-title { font-size: 1.1rem; font-weight: 500; }
 .admin-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cat-select { width: auto; min-width: 140px; }
+.admin-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.admin-search { width: 240px; max-width: 100%; }
+.admin-sum { display: flex; align-items: center; gap: 16px; }
+.sum-img { width: 56px; height: 70px; object-fit: cover; background: var(--card); flex: none; display: block; }
+.sum-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { border: 1px solid var(--line); padding: 2px 10px; font-size: .9rem; }
+.chip.low { border-color: #000; }
+.chip.out { color: var(--muted); text-decoration: line-through; }
 .photo-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .thumb-edit { position: relative; }
 .thumb-edit button { position: absolute; top: 2px; right: 2px; background: #000; color: #fff; border: 0; width: 28px; height: 28px; cursor: pointer; line-height: 1; }

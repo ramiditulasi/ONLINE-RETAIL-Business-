@@ -77,7 +77,11 @@ function NewProduct({ category, onDone, onCancel }: { category: string; onDone: 
 }
 
 /* ───────── Existing product row ───────── */
-function ProductRow({ product, onChange }: { product: Product; onChange: (p: Product) => void }) {
+const LOW_STOCK = 3;
+const totalStock = (p: Product) => p.variants.reduce((n, v) => n + v.stock, 0);
+const catOf = (p: Product) => (CATEGORIES.includes(p.category || '') ? p.category! : 'Other');
+
+function ProductRow({ product, open, onToggle, onChange, onDelete }: { product: Product; open: boolean; onToggle: () => void; onChange: (p: Product) => void; onDelete: (id: string) => void }) {
   const [stock, setStock] = useState<Record<string, string>>(
     Object.fromEntries(product.variants.map((v) => [v.size, String(v.stock)])));
   const [newSize, setNewSize] = useState('');
@@ -86,6 +90,13 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
   const [editDiscount, setEditDiscount] = useState(product.discount_percent || 0);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+
+  const del = async () => {
+    setBusy(true); setMsg('');
+    try { await api(`/admin/products/${product.id}`, { method: 'DELETE' }); onDelete(product.id); }
+    catch (e: any) { setMsg(e.message); setBusy(false); setConfirmDel(false); }
+  };
 
   const run = async (fn: () => Promise<Product>, ok = 'Saved ✔') => {
     setBusy(true); setMsg('');
@@ -125,19 +136,38 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
 
   return (
     <div className="card admin-card" style={{ opacity: product.is_active ? 1 : 0.6 }}>
-      <div className="admin-head">
-        <div>
-          <div className="admin-title">{product.name}</div>
-          <div className="muted"><Price price={product.price} discount={product.discount_percent} /></div>
+      <div className="admin-sum">
+        {product.images[0] ? <img className="sum-img" src={product.images[0]} alt="" /> : <div className="sum-img" />}
+        <div className="sum-main">
+          <div className="admin-title">{product.name} {!product.is_active && <span className="tag cancelled">Hidden</span>}</div>
+          <div className="muted"><Price price={product.price} discount={product.discount_percent} /> · {totalStock(product)} in stock</div>
+          <div className="chips">
+            {product.variants.map((v) => (
+              <span key={v.id || v.size} className={`chip${v.stock === 0 ? ' out' : v.stock <= LOW_STOCK ? ' low' : ''}`}>{v.size} <b>{v.stock}</b></span>
+            ))}
+          </div>
         </div>
+        <button className="btn ghost sm" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : 'Edit'}</button>
+      </div>
+
+      {open && <>
+      <div className="admin-head">
         <div className="admin-head-actions">
-          {!product.is_active && <span className="tag cancelled">Hidden</span>}
           <select className="cat-select" value={CATEGORIES.includes(product.category || '') ? product.category! : ''} disabled={busy}
             onChange={(e) => run(() => api<Product>(`/admin/products/${product.id}`, json('PATCH', { category: e.target.value })), 'Category updated ✔')}>
             {!CATEGORIES.includes(product.category || '') && <option value="" disabled>Choose category</option>}
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <button className="btn ghost sm" disabled={busy} onClick={toggle}>{product.is_active ? 'Hide from store' : 'Show in store'}</button>
+          {confirmDel ? (
+            <>
+              <span>Delete forever?</span>
+              <button className="btn sm" disabled={busy} onClick={del}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+              <button className="btn ghost sm" disabled={busy} onClick={() => setConfirmDel(false)}>Keep</button>
+            </>
+          ) : (
+            <button className="btn ghost sm" disabled={busy} onClick={() => setConfirmDel(true)}>Delete product</button>
+          )}
         </div>
       </div>
 
@@ -193,6 +223,7 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
         <button className="btn sm" disabled={busy} onClick={saveStock}>Save stock</button>
         {msg && <span className="muted">{msg}</span>}
       </div>
+      </>}
     </div>
   );
 }
@@ -203,17 +234,58 @@ export default function AdminProducts() {
   const load = useCallback(() => api<Product[]>('/admin/products').then(setProducts).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
+  const [tab, setTab] = useState(CATEGORIES[0]);
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+
+  const all = products || [];
+  const tabs = [...CATEGORIES, ...(all.some((p) => catOf(p) === 'Other') ? ['Other'] : [])];
+  const inTab = all.filter((p) => catOf(p) === tab);
+  const term = q.trim().toLowerCase();
+  const shown = term ? inTab.filter((p) => p.name.toLowerCase().includes(term)) : inTab;
+  const pieces = inTab.reduce((n, p) => n + totalStock(p), 0);
+  const lowCount = inTab.filter((p) => p.variants.some((v) => v.stock <= LOW_STOCK)).length;
+
+  const pick = (c: string) => { setTab(c); setAdding(false); setOpenId(null); setQ(''); };
+
   return (
     <>
-      <NewProduct onDone={load} />
-      {err && <div className="alert err">{err}</div>}
-      {!products && !err && <p className="muted">Loading…</p>}
-      <div className="admin-list">
-        {products?.map((p) => (
-          <ProductRow key={p.id + p.variants.length + p.images.length} product={p}
-            onChange={(np) => setProducts((cur) => cur!.map((x) => (x.id === np.id ? np : x)))} />
+      <div className="tabs" role="tablist" aria-label="Product categories">
+        {tabs.map((c) => (
+          <button key={c} role="tab" aria-selected={tab === c} className={tab === c ? 'on' : ''} onClick={() => pick(c)}>
+            {c} · {all.filter((p) => catOf(p) === c).length}
+          </button>
         ))}
       </div>
+      {err && <div className="alert err">{err}</div>}
+      {!products && !err && <p className="muted">Loading…</p>}
+      {products && (
+        <>
+          <div className="admin-bar">
+            <div className="muted">{inTab.length} products · {pieces} pieces in stock{lowCount > 0 && <> · <b>{lowCount} low or out</b></>}</div>
+            <div className="admin-head-actions">
+              <input type="search" className="admin-search" placeholder={`Search in ${tab}`} aria-label={`Search in ${tab}`} value={q} onChange={(e) => setQ(e.target.value)} />
+              {CATEGORIES.includes(tab) && !adding && <button className="btn" onClick={() => setAdding(true)}>+ Add to {tab}</button>}
+            </div>
+          </div>
+          {adding && <NewProduct key={tab} category={tab} onDone={() => { setAdding(false); load(); }} onCancel={() => setAdding(false)} />}
+          {shown.length === 0 && !adding && (
+            <p className="muted">{term ? 'No product matches that search.' : `No products in ${tab} yet.`}</p>
+          )}
+          <div className="admin-list">
+            {shown.map((p) => (
+              <ProductRow key={p.id + p.variants.length + p.images.length} product={p}
+                open={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+                onDelete={(id) => { setProducts((cur) => cur!.filter((x) => x.id !== id)); setOpenId(null); }}
+                onChange={(np) => {
+                  setProducts((cur) => cur!.map((x) => (x.id === np.id ? np : x)));
+                  if (catOf(np) !== tab) setTab(catOf(np));
+                }} />
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import Header from '@/components/Header';
+import Logo from '@/components/Logo';
 
 export const metadata: Metadata = {
   title: 'Gentry – Menswear in Hyderabad',
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <main className="container page">{children}</main>
             <footer className="foot">
               <div className="container">
-                <b>GENTRY</b>
+                <Logo color="#ffffff" height={44} />
                 <span>Menswear delivered across Hyderabad · Pay when it arrives</span>
                 <nav className="footlinks" aria-label="Help">
                   <a href="/about">About</a><a href="/contact">Contact</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a>

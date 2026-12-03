@@ -1,4 +1,5 @@
 'use client';
+import { thumb } from '@/lib/img';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { inr } from '@/lib/types';
@@ -13,7 +14,7 @@ export default function Cart() {
       <div className="stack">
         {lines.map((l) => (
           <div key={l.variantId} className="card pad row" style={{ alignItems: 'center' }}>
-            {l.image ? <img src={l.image} alt="" style={{ width: 70, height: 88, objectFit: 'cover', flex: 'none', minWidth: 0 }} /> : null}
+            {l.image ? <img src={thumb(l.image, 160)} alt="" loading="lazy" decoding="async" style={{ width: 70, height: 88, objectFit: 'cover', flex: 'none', minWidth: 0 }} /> : null}
             <div style={{ flex: 3 }}>
               <div>{l.name}</div><div className="muted">Size {l.size} · {inr(l.price)}</div>
             </div>
