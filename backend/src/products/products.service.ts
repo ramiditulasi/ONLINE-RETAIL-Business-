@@ -5,6 +5,13 @@ import { CreateProductDto, UpdateProductDto, VariantDto } from './dto';
 const BUCKET = 'product-images';
 const SELECT = '*, variants:product_variants(id, size, stock)';
 
+// A discount is either none (0) or between 5% and 90%.
+function checkDiscount(d?: number) {
+  if (d !== undefined && d !== 0 && (d < 5 || d > 90)) {
+    throw new BadRequestException('Discount must be 0 (none) or between 5% and 90%.');
+  }
+}
+
 @Injectable()
 export class ProductsService {
   constructor(private readonly sb: SupabaseService) {}
@@ -27,6 +34,7 @@ export class ProductsService {
   }
 
   async create(dto: CreateProductDto) {
+    checkDiscount(dto.discount_percent);
     const { variants, ...fields } = dto;
     const { data, error } = await this.sb.client.from('products').insert(fields).select().single();
     if (error) throw new BadRequestException(error.message);
@@ -35,6 +43,7 @@ export class ProductsService {
   }
 
   async update(id: string, dto: UpdateProductDto) {
+    checkDiscount(dto.discount_percent);
     const { error } = await this.sb.client.from('products').update(dto).eq('id', id);
     if (error) throw new BadRequestException(error.message);
     return this.get(id, true);

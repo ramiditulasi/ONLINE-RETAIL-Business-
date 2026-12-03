@@ -29,11 +29,16 @@ create table if not exists public.products (
   name text not null,
   description text,
   price numeric(10,2) not null check (price >= 0),
+  discount_percent integer not null default 0 check (discount_percent = 0 or discount_percent between 5 and 90),
   category text,
   images text[] not null default '{}',
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+-- For databases created before discounts existed
+alter table public.products add column if not exists discount_percent integer not null default 0
+  check (discount_percent = 0 or discount_percent between 5 and 90);
 
 create table if not exists public.product_variants (
   id uuid primary key default gen_random_uuid(),
@@ -104,7 +109,9 @@ begin
 
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_qty := (v_item->>'quantity')::int;
-    select v.id, v.size, v.stock, p.name, p.price, p.images[1] as image, p.is_active
+    select v.id, v.size, v.stock, p.name,
+           round(p.price * (100 - p.discount_percent) / 100.0)::numeric(10,2) as price, -- sale price
+           p.images[1] as image, p.is_active
       into v_var
       from product_variants v join products p on p.id = v.product_id
       where v.id = (v_item->>'variantId')::uuid

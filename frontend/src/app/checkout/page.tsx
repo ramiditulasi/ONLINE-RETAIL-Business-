@@ -32,7 +32,7 @@ function CheckoutForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
-    if (!isHyderabadPincode(pincode)) return setErr('Sorry, we currently deliver only within Hyderabad.');
+    if (!isHyderabadPincode(pincode)) return setErr('We deliver to pincodes 500001 to 500100 only.');
     setBusy(true);
     try {
       await api('/orders', json('POST', {
@@ -53,6 +53,7 @@ function CheckoutForm() {
         <label>Mobile number
           <input required inputMode="numeric" maxLength={10} placeholder="10-digit number" value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} pattern="[6-9][0-9]{9}" title="Valid 10-digit Indian mobile number" />
+          {phone.length > 0 && !/^[6-9][0-9]{9}$/.test(phone) && <span className="field-err">Enter a 10-digit mobile number starting with 6, 7, 8 or 9.</span>}
         </label>
         <label>Address (house no., street, area)
           <textarea required rows={3} minLength={8} value={address} onChange={(e) => setAddress(e.target.value)} />
@@ -65,9 +66,10 @@ function CheckoutForm() {
               onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))} />
           </label>
         </div>
-        {pinBad && <div className="alert err">We currently deliver only within Hyderabad (500001–500100).</div>}
+        {pinBad && <div className="alert err">We deliver to pincodes 500001 to 500100 only.</div>}
         {err && <div className="alert err">{err}</div>}
-        <button className="btn accent" disabled={busy || pinBad}>{busy ? 'Placing order…' : `Place order · ${inr(total)} (COD)`}</button>
+        <p className="muted" style={{ margin: 0 }}>Pay when it arrives.</p>
+        <button className="btn" disabled={busy || pinBad}>{busy ? 'Placing order…' : `Place order · ${inr(total)} (COD)`}</button>
       </form>
       <div>
         <h2>Order summary</h2>
@@ -79,7 +81,7 @@ function CheckoutForm() {
           ))}
           <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--line)' }} />
           <div className="row" style={{ flexWrap: 'nowrap' }}><b>Total</b><b style={{ textAlign: 'right' }}>{inr(total)}</b></div>
-          <div className="alert info">💵 Payment: Cash on delivery</div>
+          <div className="alert info">Pay when it arrives (cash on delivery)</div>
         </div>
       </div>
     </div>

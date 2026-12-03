@@ -13,7 +13,7 @@ export default function Cart() {
       <div className="stack">
         {lines.map((l) => (
           <div key={l.variantId} className="card pad row" style={{ alignItems: 'center' }}>
-            {l.image ? <img src={l.image} alt="" style={{ width: 70, height: 88, objectFit: 'cover', borderRadius: 8, flex: 'none', minWidth: 0 }} /> : null}
+            {l.image ? <img src={l.image} alt="" style={{ width: 70, height: 88, objectFit: 'cover', flex: 'none', minWidth: 0 }} /> : null}
             <div style={{ flex: 3 }}>
               <div>{l.name}</div><div className="muted">Size {l.size} · {inr(l.price)}</div>
             </div>
@@ -28,7 +28,7 @@ export default function Cart() {
         ))}
       </div>
       <p style={{ textAlign: 'right', fontSize: '1.2rem' }}>Total: <b>{inr(total)}</b> <span className="muted">(Cash on delivery)</span></p>
-      <p style={{ textAlign: 'right' }}><Link href="/checkout" className="btn accent">Proceed to checkout</Link></p>
+      <p style={{ textAlign: 'right' }}><Link href="/checkout" className="btn">Proceed to checkout</Link></p>
     </>
   );
 }

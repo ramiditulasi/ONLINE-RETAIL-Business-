@@ -15,8 +15,9 @@ export default function Header() {
   return (
     <header className="top">
       <div className="container">
-        <button className="burger" aria-label="Menu" onClick={() => setOpen((o) => !o)}><i /><i /><i /></button>
+        <button className="burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}><i /><i /><i /></button>
         <Link href={isAdmin ? '/admin/orders' : '/'} className="logo" aria-label="Gentry home"><Logo height={46} /></Link>
+        {!isAdmin && <Link href="/cart" className="bagtop">Bag{count > 0 && ` · ${count}`}</Link>}
         <nav className={open ? 'open' : ''} onClick={() => setOpen(false)}>
           {isAdmin ? (
             <Link href="/admin/orders">Admin</Link>

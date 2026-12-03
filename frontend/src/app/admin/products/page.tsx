@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { api, json } from '@/lib/api';
-import { inr, Product } from '@/lib/types';
+import Price from '@/components/Price';
+import { inr, Product, salePrice } from '@/lib/types';
 
 const CATEGORIES = ['Shirts', 'Pants', 'T-Shirts', 'Shorts'];
 const SIZE_SETS: Record<string, string[]> = {
@@ -9,15 +10,17 @@ const SIZE_SETS: Record<string, string[]> = {
   Pants: ['30', '32', '34', '36', '38'], Shorts: ['S', 'M', 'L', 'XL'],
 };
 const DEFAULT_SIZES = SIZE_SETS.Shirts;
+// 0 = no discount; otherwise 5% to 90% in steps of 5.
+const DISCOUNTS = [0, ...Array.from({ length: 18 }, (_, i) => (i + 1) * 5)];
 const blankStock = (sizes: string[]) => Object.fromEntries(sizes.map((s) => [s, '0']));
 
 /* ───────── Add new product ───────── */
-function NewProduct({ onDone }: { onDone: () => void }) {
+function NewProduct({ category, onDone, onCancel }: { category: string; onDone: () => void; onCancel: () => void }) {
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [discount, setDiscount] = useState(0);
   const [description, setDescription] = useState('');
-  const [stock, setStock] = useState<Record<string, string>>(blankStock(DEFAULT_SIZES));
+  const [stock, setStock] = useState<Record<string, string>>(blankStock(SIZE_SETS[category] || DEFAULT_SIZES));
   const [files, setFiles] = useState<FileList | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -26,7 +29,7 @@ function NewProduct({ onDone }: { onDone: () => void }) {
     e.preventDefault(); setBusy(true); setErr('');
     try {
       const p = await api<Product>('/admin/products', json('POST', {
-        name, price: Number(price), category, description: description || undefined,
+        name, price: Number(price), discount_percent: discount, category, description: description || undefined,
         variants: Object.entries(stock).map(([size, s]) => ({ size, stock: Math.max(0, parseInt(s) || 0) })),
       }));
       if (files?.length) {
@@ -34,9 +37,6 @@ function NewProduct({ onDone }: { onDone: () => void }) {
         Array.from(files).forEach((f) => fd.append('files', f));
         await api(`/admin/products/${p.id}/images`, { method: 'POST', body: fd });
       }
-      setName(''); setPrice(''); setCategory(CATEGORIES[0]); setDescription(''); setFiles(null);
-      setStock(blankStock(DEFAULT_SIZES));
-      (document.getElementById('new-files') as HTMLInputElement).value = '';
       onDone();
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
@@ -44,14 +44,15 @@ function NewProduct({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="card admin-card" onSubmit={submit}>
-      <h2>Add product</h2>
+      <h2>Add to {category}</h2>
       <div className="admin-grid">
         <label className="span2">Name<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Price (₹)<input required type="number" min="0" step="1" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-        <label>Category
-          <select value={category} onChange={(e) => { setCategory(e.target.value); setStock(blankStock(SIZE_SETS[e.target.value] || DEFAULT_SIZES)); }}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        <label>Discount
+          <select value={discount} onChange={(e) => setDiscount(Number(e.target.value))}>
+            {DISCOUNTS.map((d) => <option key={d} value={d}>{d === 0 ? 'No discount' : `${d}% off`}</option>)}
           </select>
+          {discount > 0 && Number(price) > 0 && <span className="muted" style={{ fontSize: '.82rem' }}>Customers pay {inr(salePrice(Number(price), discount))}</span>}
         </label>
         <label className="span4">Description<textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       </div>
@@ -67,7 +68,10 @@ function NewProduct({ onDone }: { onDone: () => void }) {
         <input id="new-files" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setFiles(e.target.files)} />
       </label>
       {err && <div className="alert err">{err}</div>}
-      <div className="admin-actions"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Create product'}</button></div>
+      <div className="admin-actions">
+        <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Create product'}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
     </form>
   );
 }
@@ -77,6 +81,9 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
   const [stock, setStock] = useState<Record<string, string>>(
     Object.fromEntries(product.variants.map((v) => [v.size, String(v.stock)])));
   const [newSize, setNewSize] = useState('');
+  const [editName, setEditName] = useState(product.name);
+  const [editPrice, setEditPrice] = useState(String(product.price));
+  const [editDiscount, setEditDiscount] = useState(product.discount_percent || 0);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -91,6 +98,11 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
     setBusy(false);
   };
 
+  const detailsChanged = editName.trim() !== product.name || Number(editPrice) !== Number(product.price) || editDiscount !== (product.discount_percent || 0);
+  const detailsValid = editName.trim().length >= 2 && Number(editPrice) > 0;
+  const saveDetails = () => run(() => api<Product>(`/admin/products/${product.id}`, json('PATCH', {
+    name: editName.trim(), price: Number(editPrice), discount_percent: editDiscount,
+  })), 'Details saved ✔');
   const saveStock = () => run(() => api<Product>(`/admin/products/${product.id}/stock`, json('PUT', {
     variants: Object.entries(stock).map(([size, s]) => ({ size, stock: Math.max(0, parseInt(s) || 0) })),
   })));
@@ -116,7 +128,7 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
       <div className="admin-head">
         <div>
           <div className="admin-title">{product.name}</div>
-          <div className="muted">{inr(product.price)}</div>
+          <div className="muted"><Price price={product.price} discount={product.discount_percent} /></div>
         </div>
         <div className="admin-head-actions">
           {!product.is_active && <span className="tag cancelled">Hidden</span>}
@@ -126,6 +138,25 @@ function ProductRow({ product, onChange }: { product: Product; onChange: (p: Pro
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <button className="btn ghost sm" disabled={busy} onClick={toggle}>{product.is_active ? 'Hide from store' : 'Show in store'}</button>
+        </div>
+      </div>
+
+      <div className="admin-block">
+        <div className="block-title">Name, price and discount</div>
+        <div className="admin-grid">
+          <label className="span2">Name<input value={editName} onChange={(e) => setEditName(e.target.value)} /></label>
+          <label>Price (₹)<input type="number" min="1" step="1" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} /></label>
+          <label>Discount
+            <select value={editDiscount} onChange={(e) => setEditDiscount(Number(e.target.value))}>
+              {DISCOUNTS.map((d) => <option key={d} value={d}>{d === 0 ? 'No discount' : `${d}% off`}</option>)}
+            </select>
+          </label>
+        </div>
+        {editDiscount > 0 && Number(editPrice) > 0 && (
+          <div className="muted" style={{ marginTop: 8 }}>Customers will pay <b>{inr(salePrice(Number(editPrice), editDiscount))}</b> instead of <s>{inr(Number(editPrice))}</s></div>
+        )}
+        <div className="admin-actions" style={{ marginTop: 12 }}>
+          <button className="btn" disabled={busy || !detailsChanged || !detailsValid} onClick={saveDetails}>Save details</button>
         </div>
       </div>
 
