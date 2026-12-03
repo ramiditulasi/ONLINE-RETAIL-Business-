@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fontpool": {
+      "command": "npx",
+      "args": ["-y", "fontpool"]
+    }
+  }
+}
